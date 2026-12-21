@@ -1,0 +1,37 @@
+name: Check notebooks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate notebook files and README links
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+          from urllib.parse import unquote
+
+          for path in Path(".").rglob("*.ipynb"):
+              notebook = json.loads(path.read_text(encoding="utf-8"))
+              if not isinstance(notebook.get("cells"), list) or not isinstance(notebook.get("nbformat"), int):
+                  raise SystemExit(f"Invalid notebook structure: {path}")
+
+          readme = Path("README.md").read_text(encoding="utf-8")
+          for link in re.findall(r"\]\(([^)]+\.ipynb)\)", readme):
+              if not Path(unquote(link)).is_file():
+                  raise SystemExit(f"Missing notebook: {link}")
+          PY
