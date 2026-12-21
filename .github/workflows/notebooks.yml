@@ -23,7 +23,7 @@ jobs:
           import json
           import re
           from pathlib import Path
-          from urllib.parse import unquote
+          from urllib.parse import unquote, urlsplit
 
           for path in Path(".").rglob("*.ipynb"):
               notebook = json.loads(path.read_text(encoding="utf-8"))
@@ -37,7 +37,11 @@ jobs:
                   raise SystemExit(f"Invalid notebook structure: {path}")
 
           readme = Path("README.md").read_text(encoding="utf-8")
-          for link in re.findall(r"\]\(([^)]+\.ipynb)\)", readme):
-              if not Path(unquote(link)).is_file():
+          # Notebook links use URL-encoded inline destinations.
+          for angle_link, bare_link in re.findall(r"\]\(\s*(?:<([^>\n]+)>|([^\s)]+))", readme):
+              link = angle_link or bare_link
+              parsed = urlsplit(link)
+              path = unquote(parsed.path)
+              if not parsed.scheme and not parsed.netloc and path.endswith(".ipynb") and not Path(path).is_file():
                   raise SystemExit(f"Missing notebook: {link}")
           PY
